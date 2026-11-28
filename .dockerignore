@@ -1,0 +1,7 @@
+*
+!backend/app/**
+!backend/requirements.txt
+!backend/scripts/migrate.py
+!docs/ERD.sql
+**/__pycache__/
+**/*.pyc

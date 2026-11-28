@@ -85,3 +85,42 @@ def test_env_example_loads_numeric_ttl_from_dotenv(settings, tmp_path):
     assert parsed.jwt_ttl_seconds == 604800
     assert parsed.app_mode == "local_live"
     assert parsed.cors_origins == []
+
+
+def test_supabase_session_pooler_username_validation(settings):
+    data = settings.model_dump()
+    valid_prod = {
+        **data,
+        "app_mode": "production_live",
+        "database_url": (
+            "postgresql+psycopg://siaga_runtime.epbrotkwagvgerongrzk:strongpass"
+            "@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+        ),
+        "storage_backend": "supabase",
+        "supabase_url": "https://epbrotkwagvgerongrzk.supabase.co",
+        "storage_bucket": "citizen-reports",
+        "supabase_service_key": "sb_secret_dummy_test_value_123456",
+    }
+    parsed = Settings(_env_file=None, **valid_prod)
+    assert parsed.app_mode == "production_live"
+
+    invalid_cases = [
+        {
+            "database_url": (
+                "postgresql+psycopg://postgres.epbrotkwagvgerongrzk:strongpass"
+                "@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+            ),
+        },
+        {
+            "database_url": (
+                "postgresql+psycopg://siaga_runtime.epbrotkwagvgerongrzk:strongpass"
+                "@evil.example.com:5432/postgres?sslmode=require"
+            ),
+        },
+        {"supabase_url": "http://epbrotkwagvgerongrzk.supabase.co"},
+        {"storage_bucket": " "},
+        {"supabase_service_key": ""},
+    ]
+    for patch in invalid_cases:
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, **{**valid_prod, **patch})

@@ -358,3 +358,33 @@ def test_concurrent_register_only_one_account(client):
             workers.map(lambda _: client.post("/api/v1/auth/register", json=body), range(2))
         )
     assert sorted(response.status_code for response in responses) == [201, 409]
+
+
+def test_security_headers_present_and_hsts_only_in_production(client, app):
+    response = client.get("/api/v1/health")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == "geolocation=(), camera=(), microphone=()"
+    assert "strict-transport-security" not in response.headers
+
+    original_mode = app.state.settings.app_mode
+    app.state.settings.app_mode = "production_live"
+    try:
+        prod_response = client.get("/api/v1/health")
+        assert prod_response.status_code == 200
+        assert (
+            prod_response.headers["strict-transport-security"]
+            == "max-age=31536000; includeSubDomains"
+        )
+    finally:
+        app.state.settings.app_mode = original_mode
+
+
+def test_session_sets_statement_timeout_and_utc(app):
+    with app.state.engine.connect() as conn:
+        timeout = conn.exec_driver_sql("SHOW statement_timeout").scalar_one()
+        timezone = conn.exec_driver_sql("SHOW TimeZone").scalar_one()
+    assert timeout in ("5s", "5000ms")
+    assert timezone == "UTC"

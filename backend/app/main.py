@@ -115,7 +115,13 @@ def create_app(settings: Settings | None = None):
             await stop_storage(task)
             app.state.engine.dispose()
 
-    app = FastAPI(title="Siaga Bencana", version="0.1.0", lifespan=lifespan, redirect_slashes=False)
+    app = FastAPI(
+        title="Siaga Bencana",
+        version="0.1.0",
+        debug=False,
+        lifespan=lifespan,
+        redirect_slashes=False,
+    )
     app.state.settings = settings
     app.state.locations = LocationService()
     app.state.weather = WeatherService()
@@ -214,6 +220,16 @@ def create_app(settings: Settings | None = None):
             )
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy", "geolocation=(), camera=(), microphone=()"
+        )
+        if settings.app_mode == "production_live":
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
     install_handlers(app)

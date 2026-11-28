@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -38,7 +39,17 @@ class Settings(BaseSettings):
         if self.jwt_secret == self.media_signing_secret:
             raise ValueError("JWT and media keys must differ")
         url = make_url(self.database_url.get_secret_value())
-        if url.drivername != "postgresql+psycopg" or url.username != self.runtime_db_role:
+        valid_pooler_user = bool(
+            url.host
+            and url.host.endswith(".pooler.supabase.com")
+            and re.fullmatch(
+                rf"{re.escape(self.runtime_db_role)}\.[a-z0-9]{{16,32}}",
+                url.username or "",
+            )
+        )
+        if url.drivername != "postgresql+psycopg" or (
+            url.username != self.runtime_db_role and not valid_pooler_user
+        ):
             raise ValueError("DATABASE_URL must use psycopg and the configured runtime role")
         if self.local_storage_dir is not None:
             if (
@@ -61,6 +72,14 @@ class Settings(BaseSettings):
         if self.app_mode == "production_live":
             if not url.password or url.query.get("sslmode") not in ("require", "verify-full"):
                 raise ValueError("Production database requires password and TLS")
+            if self.storage_backend == "supabase" and (
+                not self.supabase_url.startswith("https://")
+                or not self.storage_bucket.strip()
+                or not self.supabase_service_key.get_secret_value().strip()
+            ):
+                raise ValueError(
+                    "Production Supabase storage requires HTTPS URL, bucket, and key"
+                )
         return self
 
     def domain_now(self) -> datetime:
