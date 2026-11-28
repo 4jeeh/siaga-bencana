@@ -1,8 +1,8 @@
-# Laporan Audit Keamanan — Siaga Bencana (Hari 12, Stage 1)
+# Laporan Audit Keamanan — Siaga Bencana (Hari 12)
 
 **Tanggal:** 29 November 2026  
 **Author:** Jiddan Ibnu Ali (`24051214203`)  
-**Status:** **Stage 1 Selesai** *(hardening source, packaging Railway, uji lokal & build release APK lulus)* — menunggu konfirmasi user untuk **Stage 2 (provisioning Supabase, deploy Railway, `get_advisors`, & uji fallback `localhost`)**.
+**Status:** **Stage 1 & Stage 2 SELESAI** — hardening kode, audit PostgreSQL & OWASP, provisioning **Supabase Free (`ap-southeast-1`)**, deploy **Railway (`production_live`)**, verifikasi live HTTPS + private Storage + SSE, dan uji fallback `localhost` / `SIMULASI` lulus.
 
 ---
 
@@ -61,9 +61,22 @@
 
 ---
 
-## 6. Verifikasi Cloud Live (Stage 2 — Menunggu Provisioning)
+## 6. Verifikasi Cloud Live & Fallback Lokal (Stage 2 — 29 November 2026)
 
-Bagian ini akan diisi setelah user mengonfirmasi provisioning project **Supabase** dan **Railway**, meliputi:
-1. Migrasi `ERD.sql` + role `siaga_runtime` & bucket Storage privat `citizen-reports` di Supabase.
-2. Hasil `supabase` `get_advisors` (`security` / `performance` / `health`).
-3. Deploy layanan FastAPI ke Railway, uji `/api/v1/health`, `/api/v1/ready`, security headers HTTPS live, dan verifikasi fallback `localhost` / `SIMULASI`.
+1. **Supabase (`siaga-bencana`, Free tier, `ap-southeast-1`):**
+   - **URL:** `https://fialmeystfzcoxtgqaie.supabase.co` (`status: ACTIVE_HEALTHY`).
+   - **Migrasi & Least-Privilege:** `0001_foundation` (`docs/ERD.sql`, **12 tabel bisnis + `schema_migrations`**) terpasang pada schema non-publik `siaga`; role `siaga_runtime` tanpa atribut superuser/owner (`is_schema_owner_member: false`); hak `PUBLIC`/`anon`/`authenticated` dicabut (`anon_usage: false`, `auth_usage: false`).
+   - **Storage Privat:** Bucket `citizen-reports` terpasang dengan `public: false`, batas `2 MiB` (`2097152` byte), dan MIME khusus `image/jpeg`.
+   - **Supavisor Session Pooler (`:5432`):** Terverifikasi melalui `aws-0-ap-southeast-1.pooler.supabase.com:5432?sslmode=require` — `database_ready(engine, "siaga_runtime") == True`, `SHOW statement_timeout = 5s`, `SHOW TimeZone = UTC`.
+   - **`get_advisors`:** `security` = **0 temuan** (`lints: []`); `health` = **0 temuan** (`lints: []`); `performance` = `24` lint `unused_index` level `INFO` *(normal pada database baru sebelum menerima beban kueri produksi)*.
+
+2. **Railway (`siaga-bencana` / service `siaga-api`, `production_live`):**
+   - **URL Publik HTTPS:** `https://siaga-api-production.up.railway.app` (deploy `f9039b03-1beb-4834-830f-373befb8501e` dari commit `9e901ec` berstatus **`SUCCESS`**; `watchPatterns` dibatasi ke `backend/**`, `Dockerfile`, `.dockerignore`, `docs/ERD.sql`).
+   - **Health, Ready & Security Headers:** `/api/v1/health` (`200`, `mode: "production_live"`), `/api/v1/ready` (`200`, `status: "ready"`), `/docs` (`200`), dengan header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy: geolocation=(), camera=(), microphone=()`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, dan `Cache-Control: no-store`.
+   - **Sinkronisasi BMKG Live:** Worker mengisi database produksi dengan **`27`** event `BMKG_TEWS` (`earthquake`, `invalid_count: 0`) dan **`6`** event `BMKG_NOWCAST` (`extreme_weather`, `invalid_count: 0`), serta `/api/v1/events?radius_only=false`, `/api/v1/map/markers?radius_only=false`, dan `/api/v1/me/weather` merespons `200 OK`.
+   - **SSE & Storage Privat End-to-End:** `/api/v1/me/notifications/sync?baseline=true` (`200`) + `/api/v1/me/notifications/stream` menerima frame `event: connected` (`200`, `text/event-stream`); unggah JPEG multipart via `POST /api/v1/reports` (`201`) -> `GET /photo-url` (`200`, `expires_in: 300`) -> unduh file JPEG asli dari URL tertandatangani (`200`, `693` byte), sedangkan akses langsung `/storage/v1/object/public/citizen-reports/...` ditolak (`HTTP 400`).
+   - **Catatan data uji smoke:** Operasi `DELETE` via Supabase MCP dibatalkan otomatis oleh konfirmasi destruktif klien, sehingga tersisa 3 akun uji `smoke-*@example.test` dan 1 laporan uji `status = 'pending'` (tidak tampil di feed/peta publik) serta 1 berkas JPEG uji `693` byte di bucket privat `citizen-reports` (opsional dibersihkan operator lewat SQL Editor / Dashboard sebelum demo).
+
+3. **Verifikasi Fallback Lokal (`localhost` & `SIMULASI`):**
+   - `local_live` (`.env` lokal + PostgreSQL `127.0.0.1:54329`): `/api/v1/health` (`200`, `mode: "local_live"`) dan `/api/v1/ready` (`200`, `status: "ready"`).
+   - `simulation` (`APP_MODE=simulation`, `BMKG_SYNC_ENABLED=false` pada DB sementara terisolasi yang langsung dihapus setelah uji): `/api/v1/health` (`200`, `mode: "simulation"`, `is_simulated: true`), `/api/v1/ready` (`200`), pencarian lokasi `LOCAL_FALLBACK` (`1` hasil untuk `surabaya`), dan `/api/v1/me/weather` mengembalikan `null` tanpa akses jaringan.
