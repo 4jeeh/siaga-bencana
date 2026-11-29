@@ -117,7 +117,7 @@ def create_app(settings: Settings | None = None):
 
     app = FastAPI(
         title="Siaga Bencana",
-        version="0.1.0",
+        version="1.0.0",
         debug=False,
         lifespan=lifespan,
         redirect_slashes=False,
