@@ -95,7 +95,7 @@ Rujukan API yang diperiksa: [FastAPI errors](https://fastapi.tiangolo.com/tutori
 
 ## Tool Flutter dalam sandbox
 
-SDK terpasang `C:/Users/Administrator/develop/flutter` tidak dapat menulis lockfile dari sandbox;
+SDK terpasang `<PATH_TO_FLUTTER_SDK>` tidak dapat menulis lockfile dari sandbox;
 salinan SDK dan Pub cache tersedia di root `.tooling/` (di-ignore). `scripts/flutter_local.py`
 menjalankan `dart.exe flutter_tools.snapshot --no-version-check --suppress-analytics`, sehingga
 tidak menjalankan perintah Git yang biasa dipanggil launcher flutter.bat. Helper ini memerlukan

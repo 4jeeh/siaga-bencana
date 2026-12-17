@@ -64,7 +64,7 @@
 ## 6. Verifikasi Cloud Live & Fallback Lokal (Stage 2 — 29 November 2026)
 
 1. **Supabase (`siaga-bencana`, Free tier, `ap-southeast-1`):**
-   - **URL:** `https://fialmeystfzcoxtgqaie.supabase.co` (`status: ACTIVE_HEALTHY`).
+   - **URL:** `https://<project-ref>.supabase.co` (`status: ACTIVE_HEALTHY`).
    - **Migrasi & Least-Privilege:** `0001_foundation` (`docs/ERD.sql`, **12 tabel bisnis + `schema_migrations`**) terpasang pada schema non-publik `siaga`; role `siaga_runtime` tanpa atribut superuser/owner (`is_schema_owner_member: false`); hak `PUBLIC`/`anon`/`authenticated` dicabut (`anon_usage: false`, `auth_usage: false`).
    - **Storage Privat:** Bucket `citizen-reports` terpasang dengan `public: false`, batas `2 MiB` (`2097152` byte), dan MIME khusus `image/jpeg`.
    - **Supavisor Session Pooler (`:5432`):** Terverifikasi melalui `aws-0-ap-southeast-1.pooler.supabase.com:5432?sslmode=require` — `database_ready(engine, "siaga_runtime") == True`, `SHOW statement_timeout = 5s`, `SHOW TimeZone = UTC`.
